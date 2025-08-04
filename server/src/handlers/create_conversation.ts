@@ -1,23 +1,29 @@
 
+import { db } from '../db';
+import { conversationsTable } from '../db/schema';
 import { type CreateConversationInput, type Conversation } from '../schema';
 
-export async function createConversation(input: CreateConversationInput): Promise<Conversation> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is creating a new conversation session for the chatbot
-    // and persisting it in the database with initial party_type and destination if provided.
-    return Promise.resolve({
-        id: 1,
+export const createConversation = async (input: CreateConversationInput): Promise<Conversation> => {
+  try {
+    // Insert conversation record
+    const result = await db.insert(conversationsTable)
+      .values({
         party_type: input.party_type || null,
         destination: input.destination || null,
-        party_name: null,
-        party_date: null,
-        end_date: null,
-        guest_count: null,
-        budget: null,
-        theme: null,
-        preferences: null,
-        status: 'active' as const,
-        created_at: new Date(),
-        updated_at: new Date()
-    } as Conversation);
-}
+        status: 'active'
+      })
+      .returning()
+      .execute();
+
+    // Convert numeric and JSONB fields to match schema expectations
+    const conversation = result[0];
+    return {
+      ...conversation,
+      budget: conversation.budget ? parseFloat(conversation.budget) : null,
+      preferences: conversation.preferences as Record<string, any> | null
+    };
+  } catch (error) {
+    console.error('Conversation creation failed:', error);
+    throw error;
+  }
+};
